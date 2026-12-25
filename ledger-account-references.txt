@@ -1,0 +1,147 @@
+﻿
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\financial-posting.ts:17
+PLAY: "PLAYER_PLAY_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\financial-posting.ts:18
+MAIN: "PLAYER_MAIN_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\financial-posting.ts:29
+counterAccount: "CASH_CLEARING" | "TELEBIRR_CASH" | "CBE_CASH";
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:35
+PLAY: "PLAYER_PLAY_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:36
+MAIN: "PLAYER_MAIN_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:40
+PLAYER_PLAY_WALLET: LedgerAccountType.LIABILITY,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:41
+PLAYER_MAIN_WALLET: LedgerAccountType.LIABILITY,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:43
+CASH_CLEARING: LedgerAccountType.ASSET,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:49
+PRIZE_EXPENSE: LedgerAccountType.EXPENSE,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:50
+REFERRAL_EXPENSE: LedgerAccountType.EXPENSE,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:51
+PROMO_EXPENSE: LedgerAccountType.EXPENSE,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:52
+LEADERBOARD_REWARD_EXPENSE: LedgerAccountType.EXPENSE,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:77
+accountCodes: ["CASH_CLEARING", "TELEBIRR_CASH", "CBE_CASH"],
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:82
+accountCodes: ["CASH_CLEARING", "TELEBIRR_CASH", "CBE_CASH"],
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:92
+accountCodes: ["PRIZE_EXPENSE"],
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:97
+accountCodes: ["REFERRAL_EXPENSE"],
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:102
+accountCodes: ["PROMO_EXPENSE"],
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:107
+accountCodes: ["PROMO_EXPENSE"],
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\wallet-posting.ts:112
+accountCodes: ["LEADERBOARD_REWARD_EXPENSE"],
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\withdrawal-service.ts:286
+where: { code: "PLAYER_MAIN_WALLET" },
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\example\prize-payout.example.ts:15
+walletId: "PLAYER_MAIN_WALLET_ID",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\finance\example\prize-payout.example.ts:22
+accountCode: "PRIZE_EXPENSE",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\game\card-purchase-service.ts:297
+PLAY: "PLAYER_PLAY_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\game\card-purchase-service.ts:298
+MAIN: "PLAYER_MAIN_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\game\card-purchase-service.ts:334
+accountId: accountByCode.get("PLAYER_PLAY_WALLET")!.id,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\game\card-purchase-service.ts:345
+accountId: accountByCode.get("PLAYER_MAIN_WALLET")!.id,
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\src\lib\game\prize-settlement-service.ts:239
+accountCode: "PRIZE_EXPENSE",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed-ledger.ts:19
+code: "CASH_CLEARING",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed-ledger.ts:29
+code: "LEADERBOARD_REWARD_EXPENSE",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed-ledger.ts:39
+code: "PLAYER_MAIN_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed-ledger.ts:44
+code: "PLAYER_PLAY_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed-ledger.ts:54
+code: "PRIZE_EXPENSE",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed-ledger.ts:59
+code: "PROMO_EXPENSE",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed-ledger.ts:64
+code: "REFERRAL_EXPENSE",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:19
+code: "ASSET_CASH_CLEARING",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:26
+code: "LIABILITY_PLAY_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:31
+code: "LIABILITY_MAIN_WALLET",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:36
+code: "LIABILITY_WITHDRAWAL_RESERVED",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:41
+code: "LIABILITY_PRIZE_CARRY_FORWARD",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:48
+code: "REVENUE_PLATFORM_FEES",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:55
+code: "EXPENSE_PROMOTIONS",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:60
+code: "EXPENSE_PRIZES",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:65
+code: "EXPENSE_LEADERBOARD_REWARDS",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:70
+code: "EXPENSE_REFERRALS",
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:75
+{ code: "CASH_CLEARING", name: "Cash clearing", type: "ASSET" as const },
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:83
+{ code: "PRIZE_EXPENSE", name: "Prize payout expense", type: "EXPENSE" as const },
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:84
+{ code: "REFERRAL_EXPENSE", name: "Referral reward expense", type: "EXPENSE" as const },
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:85
+{ code: "PROMO_EXPENSE", name: "Promotional reward expense", type: "EXPENSE" as const },
+
+E:\JO\Zip Project or template\tenkir-bingo-stage1\prisma\seed.ts:87
+code: "LEADERBOARD_REWARD_EXPENSE",
