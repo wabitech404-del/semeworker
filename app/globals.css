@@ -1,0 +1,503 @@
+@import "tailwindcss";
+/* =========================================
+   TENKIR BINGO - PLAYER APPLICATION
+========================================= */
+
+:root {
+  --player-background: #090b12;
+  --player-surface: #121622;
+  --player-surface-hover: #1a2030;
+  --player-border: #252c3b;
+  --player-text: #f5f6fa;
+  --player-muted: #9aa3b5;
+  --player-accent: #e5b84b;
+  --player-accent-soft: rgba(229, 184, 75, 0.12);
+  --player-header-height: 68px;
+  --player-nav-height: 70px;
+}
+
+.player-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--player-background);
+  color: var(--player-text);
+}
+
+.player-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--player-header-height);
+  padding: 0 20px;
+  background: rgba(9, 11, 18, 0.94);
+  border-bottom: 1px solid var(--player-border);
+  backdrop-filter: blur(16px);
+}
+
+.player-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.player-brand-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--player-accent);
+  color: #17130a;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.player-brand-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.player-brand-copy strong {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.player-brand-copy span {
+  margin-top: 4px;
+  color: var(--player-accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+}
+
+.player-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-icon-button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--player-muted);
+  cursor: pointer;
+  transition: 160ms ease;
+}
+
+.player-icon-button:hover {
+  border-color: var(--player-border);
+  background: var(--player-surface);
+  color: var(--player-text);
+}
+
+.player-main {
+  width: 100%;
+  max-width: 900px;
+  min-height: calc(
+    100dvh - var(--player-header-height) - var(--player-nav-height)
+  );
+  margin: 0 auto;
+  padding: 20px 16px calc(var(--player-nav-height) + 28px);
+}
+
+.player-bottom-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: calc(var(--player-nav-height) + env(safe-area-inset-bottom));
+  padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--player-border);
+  background: rgba(18, 22, 34, 0.97);
+  backdrop-filter: blur(18px);
+}
+
+.player-nav-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 12px;
+  color: var(--player-muted);
+  font-size: 10px;
+  font-weight: 600;
+  transition: 160ms ease;
+}
+
+.player-nav-item.is-active {
+  color: var(--player-accent);
+}
+
+.player-nav-item.is-active svg {
+  filter: drop-shadow(0 0 7px rgba(229, 184, 75, 0.2));
+}
+
+.player-nav-item:active {
+  background: var(--player-accent-soft);
+}
+
+.player-session-screen {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--player-background);
+  color: var(--player-text);
+  text-align: center;
+}
+
+.player-session-screen > svg {
+  color: var(--player-accent);
+}
+
+.player-session-screen h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.player-session-screen p {
+  max-width: 320px;
+  margin: 0;
+  color: var(--player-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.player-loading-icon {
+  animation: player-spin 1s linear infinite;
+}
+
+.player-primary-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--player-accent);
+  color: #17130a;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.player-primary-button:hover {
+  filter: brightness(1.06);
+}
+
+@keyframes player-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 768px) {
+  .player-header {
+    padding-right: max(24px, calc((100% - 900px) / 2));
+    padding-left: max(24px, calc((100% - 900px) / 2));
+  }
+
+  .player-main {
+    padding: 28px 24px calc(var(--player-nav-height) + 36px);
+  }
+
+  .player-bottom-nav {
+    right: 50%;
+    bottom: 12px;
+    left: auto;
+    width: min(520px, calc(100% - 32px));
+    height: 68px;
+    padding: 6px;
+    border: 1px solid var(--player-border);
+    border-radius: 18px;
+    transform: translateX(50%);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-loading-icon {
+    animation: none;
+  }
+
+  .player-nav-item,
+  .player-icon-button {
+    transition: none;
+  }
+}
+
+/* =========================================
+   TENKIR BINGO - DEVELOPMENT REGISTRATION
+========================================= */
+
+.registration-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 18px;
+  background:
+    radial-gradient(
+      circle at 50% 0%,
+      rgba(229, 184, 75, 0.10),
+      transparent 38%
+    ),
+    var(--player-background, #090b12);
+}
+
+.registration-container {
+  width: 100%;
+  max-width: 440px;
+}
+
+.registration-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.registration-logo {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--player-accent, #e5b84b);
+  color: #17130a;
+  font-size: 25px;
+  font-weight: 900;
+}
+
+.registration-brand {
+  margin: 0;
+  color: var(--player-text, #f5f6fa);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+}
+
+.registration-tagline {
+  display: block;
+  margin-top: 4px;
+  color: var(--player-muted, #9aa3b5);
+  font-size: 11px;
+}
+
+.registration-card {
+  padding: 30px;
+  border: 1px solid var(--player-border, #252c3b);
+  border-radius: 22px;
+  background: var(--player-surface, #121622);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
+}
+
+.registration-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin-bottom: 20px;
+  border: 1px solid rgba(229, 184, 75, 0.25);
+  border-radius: 14px;
+  background: rgba(229, 184, 75, 0.10);
+  color: var(--player-accent, #e5b84b);
+}
+
+.registration-eyebrow {
+  margin: 0 0 9px;
+  color: var(--player-accent, #e5b84b);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+
+.registration-card h1 {
+  margin: 0;
+  color: var(--player-text, #f5f6fa);
+  font-size: 25px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+}
+
+.registration-description {
+  margin: 10px 0 24px;
+  color: var(--player-muted, #9aa3b5);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.registration-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.registration-card label {
+  margin-top: 8px;
+  color: var(--player-text, #f5f6fa);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.registration-card label span {
+  color: var(--player-muted, #9aa3b5);
+  font-weight: 400;
+}
+
+.registration-card input,
+.registration-card select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid var(--player-border, #252c3b);
+  border-radius: 11px;
+  outline: none;
+  background: #0c101a;
+  color: var(--player-text, #f5f6fa);
+  font-size: 13px;
+  transition: border-color 160ms ease;
+}
+
+.registration-card input::placeholder {
+  color: #667085;
+}
+
+.registration-card input:focus,
+.registration-card select:focus {
+  border-color: var(--player-accent, #e5b84b);
+}
+
+.registration-username {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  padding-left: 13px;
+  border: 1px solid var(--player-border, #252c3b);
+  border-radius: 11px;
+  background: #0c101a;
+  color: var(--player-muted, #9aa3b5);
+}
+
+.registration-username:focus-within {
+  border-color: var(--player-accent, #e5b84b);
+}
+
+.registration-username input {
+  min-height: 44px;
+  padding-left: 7px;
+  border: 0;
+  background: transparent;
+}
+
+.registration-submit {
+  display: flex;
+  min-height: 49px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 13px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--player-accent, #e5b84b);
+  color: #17130a;
+  font-size: 13px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: filter 160ms ease, transform 160ms ease;
+}
+
+.registration-submit:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.registration-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.registration-error {
+  padding: 11px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #fca5a5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.registration-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 13px;
+  border: 1px solid rgba(229, 184, 75, 0.16);
+  border-radius: 12px;
+  background: rgba(229, 184, 75, 0.06);
+  color: var(--player-accent, #e5b84b);
+}
+
+.registration-notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.registration-notice p {
+  margin: 0;
+  color: var(--player-muted, #9aa3b5);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.registration-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 20px;
+  color: var(--player-muted, #9aa3b5);
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .registration-page {
+    align-items: flex-start;
+    padding: 28px 14px;
+  }
+
+  .registration-card {
+    padding: 23px 19px;
+    border-radius: 18px;
+  }
+
+  .registration-card h1 {
+    font-size: 23px;
+  }
+}
