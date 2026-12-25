@@ -1,0 +1,981 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  RESTRICTED
+  SUSPENDED
+  CLOSED
+}
+
+enum WalletType {
+  PLAY
+  MAIN
+}
+
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum LedgerAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum LedgerEntrySide {
+  DEBIT
+  CREDIT
+}
+
+enum BridgeDeviceStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum FinancialOperationType {
+  DEPOSIT
+  WITHDRAWAL
+  CARD_PURCHASE
+  PRIZE_PAYOUT
+  REFERRAL_REWARD
+  PROMO_REWARD
+  WELCOME_BONUS
+  ADMIN_ADJUSTMENT
+  WITHDRAWAL_RELEASE
+  CARRY_FORWARD
+  REVERSAL
+  LEADERBOARD_REWARD
+}
+
+enum LeaderboardRewardStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  TELEBIRR
+  CBE
+}
+
+enum DepositStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum WithdrawalStatus {
+  PENDING
+  PROCESSING
+  PAID
+  REJECTED
+  CANCELLED
+}
+
+enum RoundStatus {
+  SCHEDULED
+  SALES_OPEN
+  DRAWING
+  PAUSED
+  SETTLING
+  COMPLETED
+  CANCELLED
+  INTEGRITY_HOLD
+}
+
+enum CardStatus {
+  ACTIVE
+  WINNER
+  VOIDED
+}
+
+enum DrawStatus {
+  CONFIRMED
+  VOIDED
+}
+
+enum PrizePatternType {
+  HORIZONTAL_LINE
+  VERTICAL_LINE
+  DIAGONAL
+  FOUR_CORNERS
+}
+
+enum PrizeRankStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PromoRewardType {
+  FIXED_AMOUNT
+  PERCENTAGE
+}
+
+enum RewardWalletType {
+  PLAY
+  MAIN
+}
+
+enum CarryForwardStatus {
+  PENDING
+  ASSIGNED
+  CONSUMED
+  CANCELLED
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  REJECTED
+}
+
+enum PromoRewardBasis {
+  FIRST_APPROVED_DEPOSIT
+  CARD_PURCHASE
+}
+
+enum PromoRedemptionStatus {
+  PENDING
+  REWARDED
+  REJECTED
+}
+
+enum ReferralRewardBeneficiary {
+  REFERRER
+  REFERRED_PLAYER
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AdminRole {
+  OWNER
+  FINANCE_ADMIN
+  GAME_MANAGER
+  SUPPORT_AGENT
+}
+
+enum AuthSessionType {
+  PLAYER
+  ADMIN
+}
+
+enum IncomingPaymentStatus {
+  UNMATCHED
+  MATCHED
+  AMBIGUOUS
+  PROCESSED
+  IGNORED
+}
+
+enum DepositVerificationMode {
+  MANUAL
+  AUTOMATIC
+}
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  telegramUserId    String     @unique @map("telegram_user_id")
+  telegramUsername  String?    @map("telegram_username") @db.VarChar(64)
+  firstName         String?    @map("first_name") @db.VarChar(100)
+  lastName          String?    @map("last_name") @db.VarChar(100)
+  phoneNumber       String?    @map("phone_number") @db.VarChar(30)
+  preferredLanguage String     @default("en") @map("preferred_language") @db.VarChar(5)
+  theme             String     @default("dark") @db.VarChar(10)
+  status            UserStatus @default(ACTIVE)
+  referredById      String?    @map("referred_by_id") @db.Uuid
+  referralCode      String?    @unique @map("referral_code") @db.VarChar(40)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  isSystemPlayer    Boolean    @default(false) @map("is_system_player")
+
+  referredBy         User?              @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals          User[]             @relation("UserReferrals")
+  referralRewards    ReferralReward[]
+  wallets            Wallet[]
+  cards              BingoCard[]
+  deposits           Deposit[]
+  withdrawals        Withdrawal[]
+  referralAsReferrer Referral[]         @relation("ReferralReferrer")
+  referralAsReferred Referral[]         @relation("ReferralReferred")
+  promoRedemptions   PromoRedemption[]
+  notifications      Notification[]
+  leaderboardEntries LeaderboardEntry[]
+  sessions           PlayerSession[]
+
+  leaderboardRewardPayouts LeaderboardRewardPayout[]
+
+  @@index([isSystemPlayer, status])
+  @@index([status, createdAt])
+  @@index([referredById])
+  @@map("users")
+}
+
+model Wallet {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  type           WalletType
+  currency       String       @default("ETB") @db.VarChar(3)
+  balance        Decimal      @default(0) @db.Decimal(18, 2)
+  reservedAmount Decimal      @default(0) @map("reserved_amount") @db.Decimal(18, 2)
+  status         WalletStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions WalletTransaction[]
+
+  @@unique([userId, type])
+  @@index([userId, status])
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id            String                 @id @default(uuid()) @db.Uuid
+  walletId      String                 @map("wallet_id") @db.Uuid
+  operationId   String                 @map("operation_id") @db.Uuid
+  type          FinancialOperationType
+  amount        Decimal                @db.Decimal(18, 2)
+  balanceBefore Decimal                @map("balance_before") @db.Decimal(18, 2)
+  balanceAfter  Decimal                @map("balance_after") @db.Decimal(18, 2)
+  description   String                 @db.VarChar(255)
+  reference     String?                @db.VarChar(120)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  wallet    Wallet             @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  operation FinancialOperation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt])
+  @@index([operationId])
+  @@map("wallet_transactions")
+}
+
+model FinancialOperation {
+  id             String                 @id @default(uuid()) @db.Uuid
+  type           FinancialOperationType
+  idempotencyKey String                 @unique @map("idempotency_key") @db.VarChar(160)
+  reference      String?                @db.VarChar(120)
+  description    String?                @db.VarChar(255)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  deposit        Deposit?
+  withdrawal     Withdrawal?
+
+  walletTransactions            WalletTransaction[]
+  ledgerEntries                 LedgerEntry[]
+  bingoCardFundings             CardFunding[]
+  leaderboardRewardPayout       LeaderboardRewardPayout?
+  prizeResults                  PrizeResult[]
+  promoRewardRedemptions        PromoRedemption[]        @relation("PromoRewardOperation")
+  promoQualificationRedemptions PromoRedemption[]        @relation("PromoQualificationOperation")
+  referralReward                ReferralReward?
+
+  @@index([type, createdAt])
+  @@map("financial_operations")
+}
+
+model LedgerAccount {
+  id        String            @id @default(uuid()) @db.Uuid
+  code      String            @unique @db.VarChar(40)
+  name      String            @db.VarChar(120)
+  type      LedgerAccountType
+  currency  String            @default("ETB") @db.VarChar(3)
+  isSystem  Boolean           @default(true) @map("is_system")
+  isActive  Boolean           @default(true) @map("is_active")
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  entries LedgerEntry[]
+
+  @@map("ledger_accounts")
+}
+
+model LedgerEntry {
+  id          String          @id @default(uuid()) @db.Uuid
+  operationId String          @map("operation_id") @db.Uuid
+  accountId   String          @map("account_id") @db.Uuid
+  side        LedgerEntrySide
+  amount      Decimal         @db.Decimal(18, 2)
+  currency    String          @default("ETB") @db.VarChar(3)
+  memo        String?         @db.VarChar(255)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  operation FinancialOperation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  account   LedgerAccount      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([operationId])
+  @@index([accountId, createdAt])
+  @@map("ledger_entries")
+}
+
+model Deposit {
+  id                          String        @id @default(uuid()) @db.Uuid
+  userId                      String        @map("user_id") @db.Uuid
+  method                      PaymentMethod
+  amount                      Decimal       @db.Decimal(18, 2)
+  transactionRef              String        @map("transaction_ref") @db.VarChar(120)
+  receiptPath                 String?       @map("receipt_path") @db.VarChar(500)
+  status                      DepositStatus @default(PENDING)
+  rejectionReason             String?       @map("rejection_reason") @db.VarChar(500)
+  reviewedByAdminId           String?       @map("reviewed_by_admin_id") @db.Uuid
+  financialOperationId        String?       @unique @map("financial_operation_id") @db.Uuid
+  submittedAt                 DateTime      @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt                  DateTime?     @map("reviewed_at") @db.Timestamptz(3)
+  senderPhone                 String?       @map("sender_phone") @db.VarChar(30)
+  transactionMessageEncrypted String?       @map("transaction_message_encrypted") @db.Text
+  incomingPaymentId           String?       @unique @map("incoming_payment_id") @db.Uuid
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  incomingPayment    IncomingPayment?    @relation(fields: [incomingPaymentId], references: [id], onDelete: Restrict)
+  financialOperation FinancialOperation? @relation(fields: [financialOperationId], references: [id], onDelete: Restrict)
+
+  @@unique([method, transactionRef])
+  @@index([status, submittedAt])
+  @@index([userId, submittedAt])
+  @@map("deposits")
+}
+
+model Withdrawal {
+  id                   String           @id @default(uuid()) @db.Uuid
+  userId               String           @map("user_id") @db.Uuid
+  method               PaymentMethod
+  amount               Decimal          @db.Decimal(18, 2)
+  destination          String           @db.VarChar(160)
+  status               WithdrawalStatus @default(PENDING)
+  rejectionReason      String?          @map("rejection_reason") @db.VarChar(500)
+  reviewedByAdminId    String?          @map("reviewed_by_admin_id") @db.Uuid
+  financialOperationId String?          @unique @map("financial_operation_id") @db.Uuid
+  requestedAt          DateTime         @default(now()) @map("requested_at") @db.Timestamptz(3)
+  completedAt          DateTime?        @map("completed_at") @db.Timestamptz(3)
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  financialOperation FinancialOperation? @relation(fields: [financialOperationId], references: [id], onDelete: Restrict)
+
+  @@index([status, requestedAt])
+  @@index([userId, requestedAt])
+  @@map("withdrawals")
+}
+
+model GameConfigVersion {
+  id                   String   @id @default(uuid()) @db.Uuid
+  version              Int      @unique
+  cardPrice            Decimal  @map("card_price") @db.Decimal(18, 2)
+  maxCardsPerPlayer    Int      @map("max_cards_per_player")
+  salesDurationSeconds Int      @map("sales_duration_seconds")
+  drawIntervalMs       Int      @map("draw_interval_ms")
+  maxDrawCount         Int      @map("max_draw_count")
+  breakDurationSeconds Int      @map("break_duration_seconds")
+  prizePoolPercent     Decimal  @map("prize_pool_percent") @db.Decimal(5, 2)
+  isActive             Boolean  @default(false) @map("is_active")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdByAdminId     String?  @map("created_by_admin_id") @db.Uuid
+
+  rounds           GameRound[]
+  maxCardsPerRound Int         @map("max_cards_per_round")
+
+  @@map("game_config_versions")
+}
+
+model GameRound {
+  id                String       @id @default(uuid()) @db.Uuid
+  roundNumber       BigInt       @unique @map("round_number")
+  status            RoundStatus  @default(SCHEDULED)
+  configVersionId   String       @map("config_version_id") @db.Uuid
+  salesOpensAt      DateTime?    @map("sales_opens_at") @db.Timestamptz(3)
+  salesClosesAt     DateTime?    @map("sales_closes_at") @db.Timestamptz(3)
+  drawStartedAt     DateTime?    @map("draw_started_at") @db.Timestamptz(3)
+  completedAt       DateTime?    @map("completed_at") @db.Timestamptz(3)
+  lastConfirmedDraw Int          @default(0) @map("last_confirmed_draw")
+  integrityHash     String?      @map("integrity_hash") @db.VarChar(128)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  pausedFromStatus  RoundStatus? @map("paused_from_status")
+  pausedAt          DateTime?    @map("paused_at") @db.Timestamptz(3)
+  pausedRemainingMs Int?         @map("paused_remaining_ms")
+  systemJoinProcessedAt DateTime? @map("system_join_processed_at") @db.Timestamptz(3)
+
+  config                GameConfigVersion @relation(fields: [configVersionId], references: [id], onDelete: Restrict)
+  sourceCarryForwards   CarryForward[]    @relation("CarryForwardSource")
+  receivedCarryForwards CarryForward[]    @relation("CarryForwardTarget")
+
+  cards              BingoCard[]
+  draws              DrawnNumber[]
+  prizeResults       PrizeResult[]
+  prizeRankSnapshots RoundPrizeRank[]
+
+  @@index([status, createdAt])
+  @@map("game_rounds")
+}
+
+model BingoCard {
+  id             String     @id @default(uuid()) @db.Uuid
+  roundId        String     @map("round_id") @db.Uuid
+  userId         String     @map("user_id") @db.Uuid
+  cardNumber     Int        @map("card_number")
+  numbers        Json
+  generationSeed String?    @map("generation_seed") @db.VarChar(128)
+  status         CardStatus @default(ACTIVE)
+  purchasePrice  Decimal    @map("purchase_price") @db.Decimal(18, 2)
+  purchasedAt    DateTime   @default(now()) @map("purchased_at") @db.Timestamptz(3)
+  fundedBySystem Boolean    @default(false) @map("funded_by_system")
+
+  round        GameRound     @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  funding      CardFunding[]
+  prizeResults PrizeResult[]
+
+  @@unique([roundId, cardNumber])
+  @@index([roundId, userId])
+  @@map("bingo_cards")
+}
+
+model CardFunding {
+  id          String     @id @default(uuid()) @db.Uuid
+  cardId      String     @map("card_id") @db.Uuid
+  operationId String?    @map("operation_id") @db.Uuid
+  walletType  WalletType @map("wallet_type")
+  amount      Decimal    @db.Decimal(18, 2)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  card      BingoCard           @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  operation FinancialOperation? @relation(fields: [operationId], references: [id], onDelete: Restrict)
+
+  @@index([cardId])
+  @@index([operationId])
+  @@map("card_funding")
+}
+
+model DrawnNumber {
+  id       String     @id @default(uuid()) @db.Uuid
+  roundId  String     @map("round_id") @db.Uuid
+  sequence Int
+  number   Int
+  letter   String     @db.VarChar(1)
+  status   DrawStatus @default(CONFIRMED)
+  drawnAt  DateTime   @default(now()) @map("drawn_at") @db.Timestamptz(3)
+
+  round GameRound @relation(fields: [roundId], references: [id], onDelete: Restrict)
+
+  @@unique([roundId, sequence])
+  @@unique([roundId, number])
+  @@map("drawn_numbers")
+}
+
+model PrizeRank {
+  id            String          @id @default(uuid()) @db.Uuid
+  name          String          @db.VarChar(80)
+  rankOrder     Int             @map("rank_order")
+  allocationPct Decimal         @map("allocation_pct") @db.Decimal(5, 2)
+  status        PrizeRankStatus @default(ACTIVE)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  patterns PrizeRankPattern[]
+  results  PrizeResult[]
+
+  @@unique([name])
+  @@unique([rankOrder])
+  @@map("prize_ranks")
+}
+
+model PrizeRankPattern {
+  id          String           @id @default(uuid()) @db.Uuid
+  prizeRankId String           @map("prize_rank_id") @db.Uuid
+  pattern     PrizePatternType
+
+  prizeRank PrizeRank @relation(fields: [prizeRankId], references: [id], onDelete: Cascade)
+
+  @@unique([prizeRankId, pattern])
+  @@index([prizeRankId])
+  @@map("prize_rank_patterns")
+}
+
+model RoundPrizeRank {
+  id                 String   @id @default(uuid()) @db.Uuid
+  roundId            String   @map("round_id") @db.Uuid
+  sourcePrizeRankId  String?  @map("source_prize_rank_id") @db.Uuid
+  name               String   @db.VarChar(80)
+  rankOrder          Int      @map("rank_order")
+  allocationPct      Decimal  @map("allocation_pct") @db.Decimal(5, 2)
+  carryForwardAmount Decimal  @default(0) @map("carry_forward_amount") @db.Decimal(18, 2)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  round               GameRound               @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  patterns            RoundPrizeRankPattern[]
+  sourceCarryForwards CarryForward[]          @relation("CarryForwardSourceRank")
+  targetCarryForwards CarryForward[]          @relation("CarryForwardTargetRank")
+
+  @@unique([roundId, rankOrder])
+  @@unique([roundId, name])
+  @@index([roundId])
+  @@map("round_prize_ranks")
+}
+
+model RoundPrizeRankPattern {
+  id               String           @id @default(uuid()) @db.Uuid
+  roundPrizeRankId String           @map("round_prize_rank_id") @db.Uuid
+  pattern          PrizePatternType
+
+  roundPrizeRank RoundPrizeRank @relation(fields: [roundPrizeRankId], references: [id], onDelete: Cascade)
+
+  @@unique([roundPrizeRankId, pattern])
+  @@map("round_prize_rank_patterns")
+}
+
+model CarryForward {
+  id                     String             @id @default(uuid()) @db.Uuid
+  sourceRoundId          String             @map("source_round_id") @db.Uuid
+  sourceRoundPrizeRankId String             @map("source_round_prize_rank_id") @db.Uuid
+  targetRoundId          String?            @map("target_round_id") @db.Uuid
+  targetRoundPrizeRankId String?            @map("target_round_prize_rank_id") @db.Uuid
+  sourceRankName         String             @map("source_rank_name") @db.VarChar(80)
+  amount                 Decimal            @db.Decimal(18, 2)
+  status                 CarryForwardStatus @default(PENDING)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  assignedAt             DateTime?          @map("assigned_at") @db.Timestamptz(3)
+  consumedAt             DateTime?          @map("consumed_at") @db.Timestamptz(3)
+  cancelledAt            DateTime?          @map("cancelled_at") @db.Timestamptz(3)
+
+  sourceRound GameRound  @relation("CarryForwardSource", fields: [sourceRoundId], references: [id], onDelete: Restrict)
+  targetRound GameRound? @relation("CarryForwardTarget", fields: [targetRoundId], references: [id], onDelete: Restrict)
+
+  sourceRank RoundPrizeRank  @relation("CarryForwardSourceRank", fields: [sourceRoundPrizeRankId], references: [id], onDelete: Restrict)
+  targetRank RoundPrizeRank? @relation("CarryForwardTargetRank", fields: [targetRoundPrizeRankId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceRoundId, sourceRoundPrizeRankId])
+  @@index([status, createdAt])
+  @@index([targetRoundId, status])
+  @@index([targetRoundPrizeRankId])
+  @@map("carry_forwards")
+}
+
+model PrizeResult {
+  id                   String           @id @default(uuid()) @db.Uuid
+  roundId              String           @map("round_id") @db.Uuid
+  cardId               String           @map("card_id") @db.Uuid
+  prizeRankId          String           @map("prize_rank_id") @db.Uuid
+  matchedPattern       PrizePatternType @map("matched_pattern")
+  prizeAmount          Decimal          @map("prize_amount") @db.Decimal(18, 2)
+  paidAt               DateTime?        @map("paid_at") @db.Timestamptz(3)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  financialOperationId String?          @unique @map("financial_operation_id") @db.Uuid
+
+  round              GameRound           @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  card               BingoCard           @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  prizeRank          PrizeRank           @relation(fields: [prizeRankId], references: [id], onDelete: Restrict)
+  financialOperation FinancialOperation? @relation(fields: [financialOperationId], references: [id], onDelete: Restrict)
+
+  @@unique([roundId, cardId, prizeRankId])
+  @@index([roundId, prizeRankId])
+  @@map("prize_results")
+}
+
+model PromoCode {
+  id                  String           @id @default(uuid()) @db.Uuid
+  code                String           @unique @db.VarChar(40)
+  rewardType          PromoRewardType  @map("reward_type")
+  rewardValue         Decimal          @map("reward_value") @db.Decimal(18, 2)
+  walletType          RewardWalletType @default(PLAY) @map("wallet_type")
+  maxRedemptions      Int?             @map("max_redemptions")
+  perUserLimit        Int              @default(1) @map("per_user_limit")
+  redeemedCount       Int              @default(0) @map("redeemed_count")
+  startsAt            DateTime?        @map("starts_at") @db.Timestamptz(3)
+  expiresAt           DateTime?        @map("expires_at") @db.Timestamptz(3)
+  isActive            Boolean          @default(true) @map("is_active")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  rewardBasis         PromoRewardBasis @default(FIRST_APPROVED_DEPOSIT) @map("reward_basis")
+  minQualifyingAmount Decimal?         @map("min_qualifying_amount") @db.Decimal(18, 2)
+
+  redemptions PromoRedemption[]
+
+  @@index([isActive, expiresAt])
+  @@map("promo_codes")
+}
+
+model PromoRedemption {
+  id                    String                @id @default(uuid()) @db.Uuid
+  promoCodeId           String                @map("promo_code_id") @db.Uuid
+  userId                String                @map("user_id") @db.Uuid
+  operationId           String?               @unique @map("operation_id") @db.Uuid
+  redeemedAt            DateTime              @default(now()) @map("redeemed_at") @db.Timestamptz(3)
+  status                PromoRedemptionStatus @default(PENDING)
+  rewardAmount          Decimal?              @map("reward_amount") @db.Decimal(18, 2)
+  walletType            RewardWalletType?     @map("wallet_type")
+  qualifyingOperationId String?               @unique @map("qualifying_operation_id") @db.Uuid
+
+  promoCode PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  operation FinancialOperation? @relation("PromoRewardOperation", fields: [operationId], references: [id], onDelete: Restrict)
+
+  qualifyingOperation FinancialOperation? @relation("PromoQualificationOperation", fields: [qualifyingOperationId], references: [id], onDelete: Restrict)
+
+  @@index([userId, promoCodeId])
+  @@index([status, redeemedAt])
+  @@map("promo_redemptions")
+}
+
+model Referral {
+  id             String         @id @default(uuid()) @db.Uuid
+  referrerId     String         @map("referrer_id") @db.Uuid
+  referredUserId String         @unique @map("referred_user_id") @db.Uuid
+  referralCode   String         @db.VarChar(40)
+  status         ReferralStatus @default(PENDING)
+  qualifiedAt    DateTime?      @map("qualified_at") @db.Timestamptz(3)
+  rewardedAt     DateTime?      @map("rewarded_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  referrer     User             @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Restrict)
+  referredUser User             @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: Restrict)
+  rewards      ReferralReward[]
+
+  @@index([referrerId, status])
+  @@map("referrals")
+}
+
+model ReferralSettings {
+  id String @id @default("global") @db.VarChar(20)
+
+  isEnabled Boolean @default(false) @map("is_enabled")
+
+  referrerRewardEnabled Boolean          @default(false) @map("referrer_reward_enabled")
+  referrerRewardAmount  Decimal          @default(0) @map("referrer_reward_amount") @db.Decimal(18, 2)
+  referrerWalletType    RewardWalletType @default(PLAY) @map("referrer_wallet_type")
+
+  referredPlayerRewardEnabled Boolean          @default(false) @map("referred_player_reward_enabled")
+  referredPlayerRewardAmount  Decimal          @default(0) @map("referred_player_reward_amount") @db.Decimal(18, 2)
+  referredPlayerWalletType    RewardWalletType @default(PLAY) @map("referred_player_wallet_type")
+
+  minQualifyingDeposit Decimal @default(10) @map("min_qualifying_deposit") @db.Decimal(18, 2)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("referral_settings")
+}
+
+model ReferralReward {
+  id                String                    @id @default(uuid()) @db.Uuid
+  referralId        String                    @map("referral_id") @db.Uuid
+  beneficiaryUserId String                    @map("beneficiary_user_id") @db.Uuid
+  beneficiaryType   ReferralRewardBeneficiary @map("beneficiary_type")
+
+  amount     Decimal          @db.Decimal(18, 2)
+  walletType RewardWalletType @map("wallet_type")
+
+  financialOperationId String   @unique @map("financial_operation_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  paidAt               DateTime @default(now()) @map("paid_at") @db.Timestamptz(3)
+
+  referral           Referral           @relation(fields: [referralId], references: [id], onDelete: Restrict)
+  beneficiary        User               @relation(fields: [beneficiaryUserId], references: [id], onDelete: Restrict)
+  financialOperation FinancialOperation @relation(fields: [financialOperationId], references: [id], onDelete: Restrict)
+
+  @@unique([referralId, beneficiaryType])
+  @@index([beneficiaryUserId, createdAt])
+  @@map("referral_rewards")
+}
+
+model AdminUser {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique @db.VarChar(255)
+  passwordHash     String    @map("password_hash") @db.VarChar(255)
+  role             AdminRole
+  isActive         Boolean   @default(true) @map("is_active")
+  twoFactorEnabled Boolean   @default(false) @map("two_factor_enabled")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  auditLogs                AuditLog[]
+  sessions                 AdminSession[]
+  leaderboardRewardConfigs LeaderboardRewardConfig[]
+  twoFactor                AdminTwoFactor?
+  gameAutomationUpdates    GameAutomationControl[]
+  bridgePairingCodes       BridgePairingCode[]
+  bridgeDevices            BridgeDevice[]
+  systemPlayerConfigs      SystemPlayerConfig[]
+
+  @@map("admin_users")
+}
+
+model AuditLog {
+  id         String        @id @default(uuid()) @db.Uuid
+  adminId    String?       @map("admin_id") @db.Uuid
+  action     String        @db.VarChar(120)
+  entityType String        @map("entity_type") @db.VarChar(80)
+  entityId   String?       @map("entity_id") @db.VarChar(80)
+  severity   AuditSeverity @default(INFO)
+  details    Json?
+  ipAddress  String?       @map("ip_address") @db.VarChar(64)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  admin AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([adminId, createdAt])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  title     String    @db.VarChar(160)
+  body      String    @db.VarChar(1000)
+  type      String    @db.VarChar(60)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model PlayerSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("player_sessions")
+}
+
+model AdminSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  adminId    String    @map("admin_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  admin      AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, expiresAt])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model AdminTwoFactor {
+  id              String    @id @default(uuid()) @db.Uuid
+  adminId         String    @unique @map("admin_id") @db.Uuid
+  encryptedSecret String    @map("encrypted_secret") @db.Text
+  enabledAt       DateTime? @map("enabled_at") @db.Timestamptz(3)
+  lastUsedStep    BigInt?   @map("last_used_step")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  admin           AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@map("admin_two_factor")
+}
+
+model AdminLoginAttempt {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String   @db.VarChar(255)
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  succeeded  Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([identifier, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("admin_login_attempts")
+}
+
+model LeaderboardEntry {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  periodType       String   @map("period_type") @db.VarChar(20)
+  periodStart      DateTime @map("period_start") @db.Date
+  totalPrizeAmount Decimal  @default(0) @map("total_prize_amount") @db.Decimal(18, 2)
+  winningCardCount Int      @default(0) @map("winning_card_count")
+  calculatedAt     DateTime @default(now()) @map("calculated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, periodType, periodStart])
+  @@index([periodType, periodStart, totalPrizeAmount])
+  @@map("leaderboard_entries")
+}
+
+model PaymentAccountConfig {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  method                PaymentMethod           @unique
+  accountName           String                  @map("account_name") @db.VarChar(120)
+  accountNumber         String                  @map("account_number") @db.VarChar(80)
+  instructions          String?                 @db.VarChar(1000)
+  isEnabled             Boolean                 @default(true) @map("is_enabled")
+  verificationMode      DepositVerificationMode @default(MANUAL) @map("verification_mode")
+  providerIntegrationId String?                 @map("provider_integration_id") @db.VarChar(160)
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("payment_account_configs")
+}
+
+model IncomingPayment {
+  id                    String                @id @default(uuid()) @db.Uuid
+  method                PaymentMethod
+  providerTransactionId String                @map("provider_transaction_id") @db.VarChar(160)
+  senderPhone           String?               @map("sender_phone") @db.VarChar(30)
+  senderName            String?               @map("sender_name") @db.VarChar(120)
+  receiverAccount       String                @map("receiver_account") @db.VarChar(80)
+  amount                Decimal               @db.Decimal(18, 2)
+  currency              String                @default("ETB") @db.VarChar(3)
+  transactionAt         DateTime              @map("transaction_at") @db.Timestamptz(3)
+  status                IncomingPaymentStatus @default(UNMATCHED)
+  rawPayload            Json?                 @map("raw_payload")
+  importedAt            DateTime              @default(now()) @map("imported_at") @db.Timestamptz(3)
+
+  deposit Deposit?
+
+  @@unique([method, providerTransactionId])
+  @@index([status, transactionAt])
+  @@index([method, senderPhone, transactionAt])
+  @@map("incoming_payments")
+}
+
+model LeaderboardRewardConfig {
+  id               String   @id @default(uuid()) @db.Uuid
+  periodType       String   @map("period_type") @db.VarChar(20)
+  rank             Int
+  rewardAmount     Decimal  @map("reward_amount") @db.Decimal(18, 2)
+  isActive         Boolean  @default(true) @map("is_active")
+  updatedByAdminId String   @map("updated_by_admin_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy AdminUser @relation(fields: [updatedByAdminId], references: [id], onDelete: Restrict)
+
+  @@unique([periodType, rank])
+  @@index([periodType, isActive])
+  @@map("leaderboard_reward_configs")
+}
+
+model LeaderboardRewardPayout {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  userId               String                  @map("user_id") @db.Uuid
+  periodType           String                  @map("period_type") @db.VarChar(20)
+  periodStart          DateTime                @map("period_start") @db.Date
+  periodEnd            DateTime                @map("period_end") @db.Date
+  rank                 Int
+  rewardAmount         Decimal                 @map("reward_amount") @db.Decimal(18, 2)
+  status               LeaderboardRewardStatus @default(PENDING)
+  financialOperationId String?                 @unique @map("financial_operation_id") @db.Uuid
+  paidAt               DateTime?               @map("paid_at") @db.Timestamptz(3)
+  failureReason        String?                 @map("failure_reason") @db.VarChar(500)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  financialOperation FinancialOperation? @relation(fields: [financialOperationId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, periodType, periodStart])
+  @@index([periodType, periodStart, rank])
+  @@index([status, createdAt])
+  @@map("leaderboard_reward_payouts")
+}
+
+model AdminEmailOtp {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model GameAutomationControl {
+  id               String   @id @default("global") @db.VarChar(20)
+  isEnabled        Boolean  @default(false) @map("is_enabled")
+  updatedByAdminId String?  @map("updated_by_admin_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy AdminUser? @relation(fields: [updatedByAdminId], references: [id], onDelete: SetNull)
+
+  @@map("game_automation_control")
+}
+
+model BridgePairingCode {
+  id               String    @id @default(uuid()) @db.Uuid
+  tokenHash        String    @unique @map("token_hash") @db.VarChar(64)
+  createdByAdminId String    @map("created_by_admin_id") @db.Uuid
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt           DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  createdBy AdminUser @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@index([createdByAdminId, createdAt])
+  @@map("bridge_pairing_codes")
+}
+
+model BridgeDevice {
+  id               String             @id @default(uuid()) @db.Uuid
+  name             String             @db.VarChar(120)
+  publicKey        String             @map("public_key") @db.Text
+  status           BridgeDeviceStatus @default(ACTIVE)
+  createdByAdminId String             @map("created_by_admin_id") @db.Uuid
+  registeredAt     DateTime           @default(now()) @map("registered_at") @db.Timestamptz(3)
+  lastSeenAt       DateTime?          @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt        DateTime?          @map("revoked_at") @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy AdminUser            @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  nonces    BridgeRequestNonce[]
+
+  @@index([status, registeredAt])
+  @@index([createdByAdminId])
+  @@map("bridge_devices")
+}
+
+model BridgeRequestNonce {
+  id        String   @id @default(uuid()) @db.Uuid
+  deviceId  String   @map("device_id") @db.Uuid
+  nonce     String   @db.VarChar(64)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  device BridgeDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([deviceId, nonce])
+  @@index([expiresAt])
+  @@map("bridge_request_nonces")
+}
+
+model SystemPlayerConfig {
+  id                      String   @id @default("global") @db.VarChar(20)
+  isEnabled               Boolean  @default(true) @map("is_enabled")   // ← NEW
+  minPlayersPerRound      Int      @default(50)  @map("min_players_per_round")
+  maxPlayersPerRound      Int      @default(150) @map("max_players_per_round")
+  minCardsPerPlayer       Int      @default(1)   @map("min_cards_per_player")
+  maxCardsPerPlayer       Int      @default(3)   @map("max_cards_per_player")
+  minRealPlayersThreshold Int      @default(30)  @map("min_real_players_threshold")
+  joinCheckDelayPercent   Int      @default(60)  @map("join_check_delay_percent")
+  updatedByAdminId        String?  @map("updated_by_admin_id") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt     @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy AdminUser? @relation(fields: [updatedByAdminId], references: [id], onDelete: SetNull)
+
+  @@map("system_player_configs")
+}
