@@ -1,0 +1,1033 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Clock3,
+  Coins,
+  Crown,
+  Gift,
+  History,
+  LoaderCircle,
+  RefreshCw,
+  Ticket,
+  Trophy,
+  UserRound,
+  Wallet,
+  Wifi,
+} from "lucide-react";
+
+import { usePlayerLanguage } from "../../../hooks/use-player-language";
+import { PlayerLanguageSwitcher } from "../../../components/player/player-language-switcher";
+
+type Draw = {
+  sequence: number;
+  number: number;
+  letter: string;
+  drawnAt: string;
+};
+
+type HomeData = {
+  success: boolean;
+  player: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    telegramUsername: string | null;
+    phoneNumber: string | null;
+    preferredLanguage: string;
+  };
+  wallets: {
+    play: { balance: string; currency: string; status: string };
+    main: { balance: string; currency: string; status: string };
+  };
+  round: null | {
+    id: string;
+    roundNumber: string;
+    status: string;
+    remainingSalesMs: number | null;
+    cardCount: number;
+    cardPrice: string;
+    prizePoolPercent: string;
+    salesTotal: string;
+    carryForwardAmount: string;
+    estimatedPrizePool: string;
+    latestDraw: Draw | null;
+    draws: Draw[];
+    maxCardsPerPlayer: number;
+    maxCardsPerRound: number;
+    soldCardNumbers: number[];
+    drawIntervalMs: number;
+  };
+  recentTransactions: Array<{
+    id: string;
+    type: string;
+    amount: string;
+    description: string;
+    walletType: string;
+    createdAt: string;
+  }>;
+  serverTime: string;
+};
+
+const translations = {
+  en: {
+    welcome: "Welcome back",
+    playWallet: "PLAY WALLET",
+    mainWallet: "MAIN WALLET",
+    round: "ROUND",
+    cardPrice: "CARD PRICE",
+    prize: "PRIZE POOL",
+    balls: "BALLS",
+    liveRound: "LIVE ROUND",
+    live: "LIVE",
+    salesOpen: "CARD SALES OPEN",
+    drawing: "NUMBERS DRAWING",
+    paused: "GAME PAUSED",
+    settling: "CALCULATING PRIZES",
+    waiting: "WAITING FOR NEXT ROUND",
+    timer: "SALES CLOSE IN",
+    recentDraws: "RECENT NUMBERS",
+    bingoBoard: "BINGO NUMBERS",
+    latestNumber: "LATEST NUMBER",
+    noDraw: "Waiting for the first number",
+    myTicket: "MY TICKETS",
+    viewTickets: "View my tickets",
+    noTickets: "Your purchased tickets will appear here.",
+    buyTitle: "GET YOUR BINGO CARDS",
+    quantity: "Number of cards",
+    decrease: "Decrease quantity",
+    increase: "Increase quantity",
+    total: "TOTAL PRICE",
+    maxCards: "Maximum per player",
+    buyNow: "BUY CARDS",
+    buying: "PROCESSING...",
+    purchaseSuccess: "Your card purchase was successful!",
+    purchaseError: "Unable to complete your purchase.",
+    noRound: "There is no active round right now.",
+    waitingDescription: "Please wait. The next round will appear here when it is available.",
+    recentActivity: "RECENT ACTIVITY",
+    noActivity: "No transactions yet.",
+    refresh: "Refresh",
+    wallet: "WALLET",
+    prizes: "PRIZES",
+    rankings: "RANKINGS",
+    profile: "PROFILE",
+    cardsSold: "Cards sold",
+    carryForward: "Carry forward",
+    drawCount: "Numbers drawn",
+    openGame: "OPEN LIVE GAME",
+    gameStarting: "The live game is starting...",
+    etb: "ETB",
+    available: "AVAILABLE",
+    sold: "SOLD",
+    freeCenter: "FREE",
+    retry: "Try again",
+    loading: "Loading your dashboard...",
+    connectionError: "Unable to load your dashboard.",
+    player: "Player",
+    prizeNote: "Estimated prize pool based on card sales and the configured prize percentage.",
+    purchaseLimitNote: "Your final available card limit is checked securely when you purchase.",
+    selectCard: "SELECT YOUR CARD",
+    selectCardHint: "Choose an available card number to purchase.",
+    selectedCard: "SELECTED CARD",
+    cardAvailable: "AVAILABLE",
+    cardSold: "SOLD",
+    availableCards: "Available cards",
+    noCardsAvailable: "All cards have been sold.",
+    selectCardFirst: "Please select an available card first.",
+  },
+  am: {
+    welcome: "እንኳን ደህና መጡ",
+    playWallet: "የጨዋታ ቦርሳ",
+    mainWallet: "ዋና ቦርሳ",
+    round: "ዙር",
+    cardPrice: "የካርድ ዋጋ",
+    prize: "የሽልማት ገንዘብ",
+    balls: "ቁጥሮች",
+    liveRound: "ቀጥታ ጨዋታ",
+    live: "ቀጥታ",
+    salesOpen: "የካርድ ሽያጭ ክፍት ነው",
+    drawing: "ቁጥሮች እየወጡ ነው",
+    paused: "ጨዋታው ቆሟል",
+    settling: "ሽልማቶች እየተሰሉ ነው",
+    waiting: "ቀጣዩን ዙር በመጠበቅ ላይ",
+    timer: "ሽያጩ የሚዘጋበት ጊዜ",
+    recentDraws: "የቅርብ ጊዜ ቁጥሮች",
+    bingoBoard: "የቢንጎ ቁጥሮች",
+    latestNumber: "የመጨረሻ ቁጥር",
+    noDraw: "የመጀመሪያውን ቁጥር በመጠበቅ ላይ",
+    myTicket: "የእኔ ቲኬቶች",
+    viewTickets: "ቲኬቶቼን ይመልከቱ",
+    noTickets: "የገዙት ቲኬቶች እዚህ ይታያሉ።",
+    buyTitle: "የቢንጎ ካርዶችን ይግዙ",
+    quantity: "የካርድ ብዛት",
+    decrease: "ብዛቱን ይቀንሱ",
+    increase: "ብዛቱን ይጨምሩ",
+    total: "ጠቅላላ ዋጋ",
+    maxCards: "ከፍተኛ የተጫዋች ገደብ",
+    buyNow: "ካርዶችን ይግዙ",
+    buying: "በማስኬድ ላይ...",
+    purchaseSuccess: "የካርድ ግዢዎ ተሳክቷል!",
+    purchaseError: "ግዢውን ማጠናቀቅ አልተቻለም።",
+    noRound: "አሁን ንቁ ዙር የለም።",
+    waitingDescription: "ቀጣዩ ዙር ሲዘጋጅ እዚህ ይታያል።",
+    recentActivity: "የቅርብ ጊዜ እንቅስቃሴ",
+    noActivity: "እስካሁን ግብይት የለም።",
+    refresh: "አድስ",
+    wallet: "ቦርሳ",
+    prizes: "ሽልማቶች",
+    rankings: "ደረጃ",
+    profile: "መገለጫ",
+    cardsSold: "የተሸጡ ካርዶች",
+    carryForward: "የተላለፈ ሽልማት",
+    drawCount: "የወጡ ቁጥሮች",
+    openGame: "ቀጥታ ጨዋታውን ይክፈቱ",
+    gameStarting: "ቀጥታ ጨዋታው በመጀመር ላይ ነው...",
+    etb: "ብር",
+    available: "ክፍት",
+    sold: "ተሽጧል",
+    freeCenter: "ነፃ",
+    retry: "እንደገና ይሞክሩ",
+    loading: "ዳሽቦርድዎ በመጫን ላይ...",
+    connectionError: "ዳሽቦርዱን መጫን አልተቻለም።",
+    player: "ተጫዋች",
+    prizeNote: "የሽልማት ግምቱ በካርድ ሽያጭና በተወሰነው መቶኛ ይሰላል።",
+    purchaseLimitNote: "በግዢ ጊዜ የቀረው የካርድ ገደብ በሰርቨሩ ይረጋገጣል።",
+    selectCard: "ካርድዎን ይምረጡ",
+    selectCardHint: "ለመግዛት ክፍት የሆነ የካርድ ቁጥር ይምረጡ።",
+    selectedCard: "የተመረጠ ካርድ",
+    cardAvailable: "ክፍት",
+    cardSold: "ተሽጧል",
+    availableCards: "ያሉ ካርዶች",
+    noCardsAvailable: "ሁሉም ካርዶች ተሽጠዋል።",
+    selectCardFirst: "እባክዎ ክፍት የሆነ ካርድ ይምረጡ።",
+  },
+} as const;
+
+type Language = keyof typeof translations;
+
+function money(value: string | number) {
+  return new Intl.NumberFormat("en-ET", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value) || 0);
+}
+
+function formatCountdown(milliseconds: number | null) {
+  if (milliseconds === null) return "--:--";
+
+  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function getRoundStatus(
+  status: string,
+  t: {
+    salesOpen: string;
+    drawing: string;
+    paused: string;
+    settling: string;
+  },
+) {
+  switch (status) {
+    case "SALES_OPEN":
+      return t.salesOpen;
+    case "DRAWING":
+      return t.drawing;
+    case "PAUSED":
+      return t.paused;
+    case "SETTLING":
+      return t.settling;
+    default:
+      return status;
+  }
+}
+
+export default function PlayerHomePage() {
+  const router = useRouter();
+  const { language } = usePlayerLanguage();
+  const t = translations[(language === "am" ? "am" : "en") as Language];
+
+  const [data, setData] = useState<HomeData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+  const requestInFlight = useRef(false);
+
+  const [buying, setBuying] = useState(false);
+  const [buyingCardNumber, setBuyingCardNumber] = useState<number | null>(null);
+  const [purchaseError, setPurchaseError] = useState("");
+  const [purchaseNotice, setPurchaseNotice] = useState("");
+
+  const loadHome = useCallback(async () => {
+    // Prevent multiple requests from running simultaneously.
+    if (requestInFlight.current) return;
+
+    requestInFlight.current = true;
+
+    try {
+      const response = await fetch("/api/player/home", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        throw new Error(t.connectionError);
+      }
+
+      const result = (await response.json()) as HomeData;
+
+      if (!result.success) {
+        throw new Error(
+          (result as unknown as { error?: string }).error ||
+            t.connectionError,
+        );
+      }
+
+      setData(result);
+      setRemainingMs(result.round?.remainingSalesMs ?? null);
+      setError("");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : t.connectionError,
+      );
+    } finally {
+      requestInFlight.current = false;
+      setLoading(false);
+    }
+  }, [t.connectionError]);
+
+  useEffect(() => {
+    const initialLoad = window.setTimeout(() => {
+      void loadHome();
+    }, 0);
+
+    const refresh = window.setInterval(() => {
+      // Don't waste requests while the player is on another tab.
+      if (document.visibilityState === "visible") {
+        void loadHome();
+      }
+    }, 10000);
+
+    return () => {
+      window.clearTimeout(initialLoad);
+      window.clearInterval(refresh);
+    };
+  }, [loadHome]);
+
+  useEffect(() => {
+    if (remainingMs === null || remainingMs <= 0) return;
+
+    const timer = window.setTimeout(() => {
+      setRemainingMs((current) =>
+        current === null ? null : Math.max(0, current - 1000),
+      );
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [remainingMs]);
+
+  useEffect(() => {
+    const status = data?.round?.status;
+
+    if (status === "DRAWING" || status === "PAUSED" || status === "SETTLING") {
+      router.replace("/game");
+    }
+  }, [data?.round?.status, router]);
+
+  const round = data?.round ?? null;
+
+  const maxRoundCards = Math.max(
+    0,
+    Math.floor(round?.maxCardsPerRound ?? 0),
+  );
+
+  const soldCardNumbers = useMemo(
+    () => new Set(round?.soldCardNumbers ?? []),
+    [round?.soldCardNumbers],
+  );
+
+  const availableCardCount = Math.max(
+    0,
+    maxRoundCards - soldCardNumbers.size,
+  );
+
+  const drawnNumbers = useMemo(
+    () => new Set(round?.draws.map((draw) => draw.number) ?? []),
+    [round?.draws],
+  );
+
+  const latestDraw = round?.latestDraw ?? null;
+  const recentDraws = [...(round?.draws ?? [])].slice(-8).reverse();
+
+  const displayName = data
+    ? [data.player.firstName, data.player.lastName].filter(Boolean).join(" ") ||
+      data.player.telegramUsername ||
+      t.player
+    : t.player;
+
+  const handlePurchase = async (cardNumber: number) => {
+    if (
+      !round ||
+      buying ||
+      round.status !== "SALES_OPEN" ||
+      remainingMs === 0
+    ) {
+      return;
+    }
+
+    if (soldCardNumbers.has(cardNumber)) {
+      setPurchaseError(t.cardSold);
+      void loadHome();
+      return;
+    }
+
+    setPurchaseError("");
+    setPurchaseNotice("");
+    setBuying(true);
+    setBuyingCardNumber(cardNumber);
+
+    try {
+      const response = await fetch("/api/game/cards/purchase", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "idempotency-key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          roundId: round.id,
+          cardNumber,
+        }),
+      });
+
+      const result = (await response.json()) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+      };
+
+      if (!response.ok || result.success === false) {
+        throw new Error(result.error || t.purchaseError);
+      }
+
+      setPurchaseNotice(
+        `${result.message || t.purchaseSuccess} #${cardNumber}`,
+      );
+
+      // Update wallet balances and global card availability.
+      await loadHome();
+    } catch (err) {
+      setPurchaseError(
+        err instanceof Error ? err.message : t.purchaseError,
+      );
+
+      // Another player may have purchased this number first.
+      await loadHome();
+    } finally {
+      setBuying(false);
+      setBuyingCardNumber(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="flex min-h-[65vh] items-center justify-center px-5">
+        <div className="flex items-center gap-3 text-sm text-slate-400">
+          <LoaderCircle className="h-5 w-5 animate-spin text-emerald-400" />
+          {t.loading}
+        </div>
+      </main>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <main className="flex min-h-[65vh] flex-col items-center justify-center px-5 text-center">
+        <AlertCircle className="mb-3 h-8 w-8 text-rose-400" />
+        <p className="text-sm text-rose-300">{error || t.connectionError}</p>
+        <button
+          onClick={() => {
+            setLoading(true);
+            void loadHome();
+          }}
+          className="mt-5 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950"
+        >
+          {t.retry}
+        </button>
+      </main>
+    );
+  }
+
+  return (
+    <main className="relative mx-auto flex min-h-screen w-full max-w-md flex-col bg-[#0b1016] px-3 pb-8 text-white">
+
+      {/* Header */}
+      <header className="rounded-b-2xl border-b border-slate-800 bg-[#141b24] px-3 py-3 shadow-lg">
+        <div className="mb-4 flex items-center justify-between">
+          <h1 className="text-sm font-black tracking-[0.18em] text-white">
+            TENKIR BINGO
+          </h1>
+
+          <div className="flex items-center gap-2">
+            <PlayerLanguageSwitcher />
+            <button
+              type="button"
+              onClick={() => void loadHome()}
+              aria-label={t.refresh}
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Player and wallet information */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-400/10">
+              <UserRound className="h-5 w-5 text-emerald-300" />
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                {t.welcome}
+              </p>
+
+              <h2 className="truncate text-sm font-black text-white">
+                {displayName}
+              </h2>
+
+              <p className="truncate text-[10px] text-slate-400">
+                {data.player.phoneNumber ||
+                  (data.player.telegramUsername
+                    ? `@${data.player.telegramUsername}`
+                    : t.player)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-col gap-1.5">
+            <Link
+              href="/wallet"
+              className="flex w-[126px] items-center justify-between gap-1 rounded-full border border-emerald-500/30 bg-[#0d1b2a] px-2 py-1"
+            >
+              <span className="text-[8px] font-black text-emerald-400">
+                {t.playWallet}
+              </span>
+              <span className="text-[10px] font-black tabular-nums text-white">
+                {money(data.wallets.play.balance)}
+              </span>
+            </Link>
+
+            <Link
+              href="/wallet"
+              className="flex w-[126px] items-center justify-between gap-1 rounded-full border border-amber-500/30 bg-[#1b1914] px-2 py-1"
+            >
+              <span className="text-[8px] font-black text-amber-400">
+                {t.mainWallet}
+              </span>
+              <span className="text-[10px] font-black tabular-nums text-white">
+                {money(data.wallets.main.balance)}
+              </span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Brand */}
+      <section className="flex flex-col items-center justify-center pb-1 pt-5">
+        <h2 className="text-3xl font-black tracking-wider text-emerald-400">
+          ተንኪር ቢንጎ
+        </h2>
+
+        <p className="mt-1 text-[10px] font-black tracking-[0.35em] text-slate-300">
+          T E N K I R   B I N G O
+        </p>
+
+        <div className="mt-2 h-1 w-16 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400" />
+      </section>
+
+      {/* Three information tiles */}
+      <section className="mt-4 grid grid-cols-3 gap-2">
+
+        <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl border border-slate-700/70 bg-[#121822] px-1 py-3">
+          <div className="mb-1 flex items-center gap-1 text-[9px] font-bold text-slate-400">
+            <Clock3 className="h-3 w-3" />
+            <span>{t.timer}</span>
+          </div>
+
+          <p className="text-xl font-black tabular-nums text-white">
+            {round?.status === "SALES_OPEN"
+              ? formatCountdown(remainingMs)
+              : "--:--"}
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl border border-cyan-500/70 bg-[#0c2a3a] px-1 py-3 shadow-[0_0_15px_rgba(6,182,212,0.12)]">
+          <div className="mb-1 flex items-center gap-1 text-[9px] font-bold text-cyan-300">
+            <Ticket className="h-3 w-3" />
+            <span>{t.cardPrice}</span>
+          </div>
+
+          <p className="truncate text-xl font-black tabular-nums text-cyan-300">
+            {round ? money(round.cardPrice) : "0.00"}
+          </p>
+
+          <span className="text-[8px] font-bold text-cyan-400">ETB</span>
+        </div>
+
+        <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl border border-amber-500/40 bg-[#211b12] px-1 py-3">
+          <div className="mb-1 flex items-center gap-1 text-[9px] font-bold text-amber-300">
+            <Trophy className="h-3 w-3" />
+            <span>{t.prize}</span>
+          </div>
+
+          <p className="truncate text-xl font-black tabular-nums text-amber-300">
+            {round ? money(round.estimatedPrizePool) : "0.00"}
+          </p>
+
+          <span className="text-[8px] font-bold text-amber-400">ETB</span>
+        </div>
+      </section>
+
+      {/* Round status */}
+      <section className="mt-3 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-[#101a1c] px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Wifi className="h-4 w-4 shrink-0 text-emerald-400" />
+
+          <div className="min-w-0">
+            <p className="text-[10px] font-black text-white">
+              {round
+                ? `${t.liveRound} #${round.roundNumber}`
+                : t.waiting}
+            </p>
+
+            <p className="truncate text-[9px] text-emerald-300">
+              {round
+                ? getRoundStatus(round.status, t)
+                : t.waitingDescription}
+            </p>
+          </div>
+        </div>
+
+        {round && (
+          <span className="shrink-0 rounded-full bg-emerald-400/10 px-2 py-1 text-[9px] font-black text-emerald-300">
+            {round.status === "SALES_OPEN" ? t.salesOpen : t.live}
+          </span>
+        )}
+      </section>
+
+      {/* Card selection */}
+      {round?.status === "SALES_OPEN" ? (
+        <section className="mt-4 overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#111a20] p-3">
+
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xs font-black uppercase tracking-wide text-white">
+                {t.buyTitle}
+              </h2>
+
+              <p className="mt-1 text-[9px] text-slate-400">
+                {t.selectCardHint}
+              </p>
+            </div>
+
+            <div className="shrink-0 rounded-lg border border-emerald-500/20 bg-emerald-400/10 px-2 py-1 text-right">
+              <p className="text-[10px] font-black text-emerald-300">
+                {money(round.cardPrice)} ETB
+              </p>
+              <p className="text-[8px] text-slate-500">
+                / card
+              </p>
+            </div>
+          </div>
+
+          {/* Available and sold counts */}
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <div className="rounded-lg border border-emerald-500/20 bg-[#0a1018] p-2">
+              <p className="text-[9px] font-bold text-slate-500">
+                {t.availableCards}
+              </p>
+
+              <p className="mt-1 text-lg font-black text-emerald-300">
+                {availableCardCount}
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-slate-700 bg-[#0a1018] p-2">
+              <p className="text-[9px] font-bold text-slate-500">
+                {t.cardsSold}
+              </p>
+
+              <p className="mt-1 text-lg font-black text-white">
+                {soldCardNumbers.size}
+                <span className="text-xs text-slate-500">
+                  /{maxRoundCards}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Legend */}
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm border border-emerald-400 bg-emerald-400/20" />
+              <span className="text-[9px] text-slate-400">
+                {t.cardAvailable}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-slate-700" />
+              <span className="text-[9px] text-slate-400">
+                {t.cardSold}
+              </span>
+            </div>
+          </div>
+
+          {/* Global card-number grid */}
+          {maxRoundCards > 0 && availableCardCount > 0 ? (
+            <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+              {Array.from(
+                { length: maxRoundCards },
+                (_, index) => index + 1,
+              ).map((cardNumber) => {
+                const sold = soldCardNumbers.has(cardNumber);
+                const isPurchasing = buyingCardNumber === cardNumber;
+
+                return (
+                  <button
+                    key={cardNumber}
+                    type="button"
+                    disabled={sold || buying || remainingMs === 0}
+                    aria-label={`Card ${cardNumber}${sold ? ` - ${t.cardSold}` : ""}`}
+                    onClick={() => void handlePurchase(cardNumber)}
+                    className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border text-sm font-black transition active:scale-95 ${
+                      sold
+                        ? "cursor-not-allowed border-slate-800 bg-slate-800/70 text-slate-600 opacity-70"
+                        : isPurchasing
+                          ? "cursor-wait border-cyan-400 bg-cyan-400/20 text-cyan-300 ring-2 ring-cyan-400/30"
+                          : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:border-emerald-300 hover:bg-emerald-400/20"
+                    }`}
+                  >
+                    {isPurchasing ? (
+                      <LoaderCircle className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <>
+                        <span>{cardNumber}</span>
+                        {sold && (
+                          <span className="mt-0.5 text-[7px] uppercase">
+                            {t.cardSold}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-[#0a1018] py-8">
+              <Trophy className="mb-2 h-8 w-8 text-slate-600" />
+              <p className="text-xs font-bold text-slate-400">
+                {t.noCardsAvailable}
+              </p>
+            </div>
+          )}
+
+          <p className="mt-3 text-center text-[9px] text-slate-500">
+            {t.maxCards}: {round.maxCardsPerPlayer}
+          </p>
+
+          <p className="mt-1 text-center text-[9px] text-slate-600">
+            {t.purchaseLimitNote}
+          </p>
+        </section>
+      ) : !round ? (
+        <section className="mt-4 rounded-2xl border border-slate-800 bg-[#111827] px-5 py-10 text-center">
+          <Clock3 className="mx-auto h-9 w-9 text-slate-500" />
+
+          <h2 className="mt-3 text-sm font-black text-white">
+            {t.noRound}
+          </h2>
+
+          <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-slate-400">
+            {t.waitingDescription}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              void loadHome();
+            }}
+            className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-xs font-bold text-slate-300"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {t.refresh}
+          </button>
+        </section>
+      ) : (
+        <Link
+          href="/game"
+          className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-xs font-black text-slate-950"
+        >
+          {t.openGame}
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      )}
+
+      {/* Purchase notifications */}
+      <div className="fixed left-1/2 top-4 z-50 flex w-[90%] max-w-sm -translate-x-1/2 flex-col gap-2">
+        {purchaseError && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-[#2a1116] p-3 text-xs font-bold text-rose-300 shadow-xl"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span className="flex-1">{purchaseError}</span>
+
+            <button
+              type="button"
+              onClick={() => setPurchaseError("")}
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {purchaseNotice && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-[#0f241a] p-3 text-xs font-bold text-emerald-300 shadow-xl"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span className="flex-1">{purchaseNotice}</span>
+
+            <button
+              type="button"
+              onClick={() => setPurchaseNotice("")}
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Recent draws */}
+      {round && (
+        <>
+          <section className="mt-4 rounded-xl border border-slate-800 bg-[#101725] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">
+                {t.recentDraws}
+              </h2>
+
+              <span className="text-[9px] text-slate-500">
+                {round.draws.length} {t.drawCount.toLowerCase()}
+              </span>
+            </div>
+
+            {recentDraws.length > 0 ? (
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {recentDraws.map((draw) => (
+                  <div
+                    key={draw.sequence}
+                    className="flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full border border-emerald-400 bg-[#10251e] px-2 text-[10px] font-black text-emerald-300"
+                  >
+                    {draw.letter}-{draw.number}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="py-2 text-center text-[10px] text-slate-500">
+                {t.noDraw}
+              </p>
+            )}
+          </section>
+
+          {/* Latest number and game link */}
+          <section className="mt-3 grid grid-cols-2 gap-2">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-emerald-500/30 bg-[#101b20] p-3">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                {t.latestNumber}
+              </p>
+
+              <div className="mt-2 flex h-16 w-16 items-center justify-center rounded-full border-4 border-emerald-400 bg-slate-50 shadow-[0_0_18px_rgba(16,185,129,0.2)]">
+                <span className="text-lg font-black text-slate-950">
+                  {latestDraw
+                    ? `${latestDraw.letter}-${latestDraw.number}`
+                    : "—"}
+                </span>
+              </div>
+
+              <p className="mt-2 text-[9px] text-slate-500">
+                {latestDraw ? `#${latestDraw.sequence}` : t.noDraw}
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-cyan-500/30 bg-[#0d1b2a] p-3">
+              <div>
+                <div className="flex items-center gap-1.5 text-[10px] font-extrabold text-cyan-300">
+                  <Trophy className="h-4 w-4" />
+                  {t.prize}
+                </div>
+
+                <p className="mt-2 text-lg font-black tabular-nums text-cyan-300">
+                  {money(round.estimatedPrizePool)}
+                </p>
+
+                <p className="text-[9px] text-slate-500">ETB</p>
+              </div>
+
+              <Link
+                href="/game"
+                className="mt-3 flex items-center justify-center gap-1 rounded-lg bg-cyan-400/10 px-2 py-2 text-[9px] font-black text-cyan-300"
+              >
+                {t.openGame}
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </section>
+
+          {/* Round statistics */}
+          <section className="mt-3 grid grid-cols-3 gap-2">
+            <div className="rounded-lg border border-slate-800 bg-[#111827] p-2 text-center">
+              <p className="text-[9px] text-slate-500">{t.cardsSold}</p>
+              <p className="mt-1 text-sm font-black text-white">
+                {round.cardCount}
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-[#111827] p-2 text-center">
+              <p className="text-[9px] text-slate-500">{t.drawCount}</p>
+              <p className="mt-1 text-sm font-black text-white">
+                {round.draws.length}
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-[#111827] p-2 text-center">
+              <p className="text-[9px] text-slate-500">{t.carryForward}</p>
+              <p className="mt-1 truncate text-sm font-black text-white">
+                {money(round.carryForwardAmount)}
+              </p>
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* Quick links */}
+      <section className="mt-4 grid grid-cols-4 gap-2">
+        <Link
+          href="/ticket"
+          className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-3 text-center"
+        >
+          <Ticket className="h-5 w-5 text-emerald-300" />
+          <span className="text-[9px] font-bold text-slate-300">
+            {t.myTicket}
+          </span>
+        </Link>
+
+        <Link
+          href="/wallet"
+          className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-3 text-center"
+        >
+          <Coins className="h-5 w-5 text-amber-300" />
+          <span className="text-[9px] font-bold text-slate-300">
+            {t.wallet}
+          </span>
+        </Link>
+
+        <Link
+          href="/prizes"
+          className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-3 text-center"
+        >
+          <Trophy className="h-5 w-5 text-yellow-300" />
+          <span className="text-[9px] font-bold text-slate-300">
+            {t.prizes}
+          </span>
+        </Link>
+
+        <Link
+          href="/rank"
+          className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-3 text-center"
+        >
+          <Crown className="h-5 w-5 text-cyan-300" />
+          <span className="text-[9px] font-bold text-slate-300">
+            {t.rankings}
+          </span>
+        </Link>
+      </section>
+
+      {/* Recent transactions */}
+      <section className="mt-3 rounded-xl border border-slate-800 bg-[#111827] p-3">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-xs font-black text-white">
+            <History className="h-4 w-4 text-slate-400" />
+            {t.recentActivity}
+          </h2>
+
+          <button
+            type="button"
+            onClick={() => void loadHome()}
+            aria-label={t.refresh}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {data.recentTransactions.length === 0 ? (
+          <p className="py-3 text-center text-[10px] text-slate-500">
+            {t.noActivity}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {data.recentTransactions.map((transaction) => (
+              <div
+                key={transaction.id}
+                className="flex items-center justify-between gap-3 border-b border-slate-800 pb-2 last:border-0 last:pb-0"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-semibold text-slate-200">
+                    {transaction.description}
+                  </p>
+
+                  <p className="mt-1 text-[9px] text-slate-500">
+                    {transaction.walletType} ·{" "}
+                    {new Date(transaction.createdAt).toLocaleString(
+                      language === "am" ? "am-ET" : "en-ET",
+                    )}
+                  </p>
+                </div>
+
+                <p className="shrink-0 text-[10px] font-bold text-white">
+                  {money(transaction.amount)} ETB
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Profile */}
+      <Link
+        href="/profile"
+        className="mt-3 flex items-center justify-center gap-2 py-3 text-[10px] font-semibold text-slate-500 hover:text-emerald-300"
+      >
+        <UserRound className="h-3.5 w-3.5" />
+        {t.profile}
+      </Link>
+    </main>
+  );
+}
